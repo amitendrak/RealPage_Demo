@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic RAG Lab — OpenAI</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a2e;--panel2:#17223a;--line:#263653;--text:#e8eefc;--muted:#9eacc7;--accent:#7c9cff;--green:#55d6a2;--orange:#ffbd69;--red:#ff7b86}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#182747 0,#0b1020 38%);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:-.5px}header p{margin:4px 0 0;color:var(--muted)}.pill{border:1px solid #39517c;border-radius:99px;padding:6px 11px;color:#bcd0ff;font-size:12px}
+.layout{display:grid;grid-template-columns:225px minmax(0,1fr);min-height:calc(100vh - 85px)}nav{border-right:1px solid var(--line);padding:18px 12px}.navlabel{color:#7585a5;text-transform:uppercase;font-size:10px;letter-spacing:1.5px;padding:8px 10px}
+nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:#aebbd4;padding:11px 12px;border-radius:9px;cursor:pointer;margin:2px 0}nav button.active,nav button:hover{background:#202e4b;color:white}nav button span{width:21px;color:#8daaff}
+main{padding:24px;max-width:1500px;width:100%;margin:auto}.tab{display:none}.tab.active{display:block}.heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.heading h2{margin:0;font-size:21px}.sub{color:var(--muted);margin:5px 0 0}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}.card{background:linear-gradient(145deg,#141f35,#111a2d);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.span12{grid-column:span 12}.span8{grid-column:span 8}.span7{grid-column:span 7}.span6{grid-column:span 6}.span5{grid-column:span 5}.span4{grid-column:span 4}
+.card h3{margin:0 0 12px;font-size:14px}.muted{color:var(--muted)}label{display:block;color:#bac7df;font-size:12px;margin:11px 0 5px}input,select,textarea{width:100%;background:#0c1425;border:1px solid #334562;border-radius:8px;padding:10px;color:var(--text);font:inherit;outline:none}input:focus,select:focus,textarea:focus{border-color:var(--accent)}textarea{min-height:110px;resize:vertical}input[type=range]{padding:0;accent-color:var(--accent)}input[type=file]{padding:9px}
+button.action{background:#7897ff;color:#081127;border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer}button.secondary{background:#23324f;color:#dce6ff;border:1px solid #3a4e70;border-radius:8px;padding:9px 12px;cursor:pointer}button.danger{background:#482832;color:#ffdce0;border:1px solid #75414c;border-radius:8px;padding:9px 12px;cursor:pointer}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#0d1729;border:1px solid #263957;border-radius:9px;padding:12px}.stat b{font-size:20px;display:block}.stat small{color:var(--muted)}
+pre,.mono{font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.output{background:#091222;border:1px solid #293b5c;border-radius:9px;padding:12px;max-height:380px;overflow:auto}.chunk{padding:11px;border:1px solid #304463;border-radius:9px;background:#0c1729;margin:8px 0}.chunkhead{display:flex;justify-content:space-between;color:#a9bcdf;font-size:11px;margin-bottom:7px}.tag{font-size:10px;background:#24365a;color:#c6d6ff;padding:3px 7px;border-radius:99px}
+.progress{height:7px;background:#25334e;border-radius:9px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,#7897ff,#55d6a2);width:0}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:8px;border-bottom:1px solid #293a57;vertical-align:top}th{color:#a9bcdf}
+canvas{width:100%;height:280px;background:#0a1425;border:1px solid #293b5c;border-radius:9px}
+.chatlog{height:390px;overflow:auto;background:#091222;border:1px solid #293b5c;border-radius:9px;padding:12px}.msg{padding:10px 12px;border-radius:10px;margin:8px 0;max-width:92%;white-space:pre-wrap}.user{background:#24365a;margin-left:auto}.assistant{background:#17253c}.tool{background:#19352f;border:1px solid #2c6254;color:#c5f5e3;font:12px ui-monospace,monospace}
+.notice{padding:11px 13px;border-radius:9px;background:#2a2519;border:1px solid #665333;color:#f7d99c;margin-bottom:14px}.success{color:var(--green)}.error{color:var(--red)}.small{font-size:11px}.hidden{display:none!important}
+@media(max-width:850px){.layout{grid-template-columns:1fr}nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}nav .navlabel{display:none}nav button{white-space:nowrap;width:auto}.span8,.span7,.span6,.span5,.span4{grid-column:span 12}main{padding:15px}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+<!-- Optional document parsers. Text/Markdown/CSV/JSON work without these libraries. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+</head>
+<body>
+<header><div><h1>Agentic RAG Lab</h1><p>Explore ingestion, chunking, embeddings, retrieval and tool-using agents</p></div><div class="pill">OPENAI API · BROWSER-ONLY LEARNING DEMO</div></header>
+<div class="layout">
+<nav>
+ <div class="navlabel">Knowledge pipeline</div>
+ <button class="active" data-tab="setup"><span>⚙</span> Setup & documents</button>
+ <button data-tab="chunk"><span>▤</span> Chunking</button>
+ <button data-tab="embed"><span>⌁</span> Embeddings</button>
+ <button data-tab="retrieve"><span>⌕</span> Retrieval</button>
+ <div class="navlabel">Generation & agents</div>
+ <button data-tab="generation"><span>✧</span> Generation lab</button>
+ <button data-tab="agent"><span>◈</span> Agentic RAG</button>
+ <div class="navlabel">Observability</div>
+ <button data-tab="trace"><span>☷</span> Run trace</button>
+</nav>
+<main>
+<section id="setup" class="tab active">
+ <div class="heading"><div><h2>1. Setup & document ingestion</h2><p class="sub">Add your OpenAI key, select models, then upload or paste knowledge sources.</p></div></div>
+ <div class="notice"><b>Learning / security note:</b> This app calls OpenAI directly from your browser. Your API key is held in this page's memory only (not saved to a server or local storage), but it is visible to anyone with access to your browser session and requests. Use a temporary, restricted key and revoke it after class. Do not use this architecture in production; use a backend proxy.</div>
+ <div class="grid">
+  <div class="card span6"><h3>OpenAI connection</h3><label>API key</label><input id="apiKey" type="password" placeholder="sk-..." autocomplete="off"><div class="row" style="margin-top:10px"><button class="action" id="testKey">Test connection</button><span id="keyStatus" class="muted small">Not tested</span></div>
+   <label>Chat model</label><select id="chatModel"><option>gpt-4.1-mini</option><option>gpt-4.1</option><option>gpt-4o-mini</option><option>gpt-4o</option></select>
+   <label>Embedding model</label><select id="embedModel"><option>text-embedding-3-small</option><option>text-embedding-3-large</option></select>
+   <label>Embedding dimensions (optional; leave blank for model default)</label><input id="dimensions" type="number" placeholder="e.g. 512" min="1">
+  </div>
+  <div class="card span6"><h3>Knowledge sources</h3><label>Upload files (.txt, .md, .csv, .json, .pdf, .docx)</label><input id="files" type="file" multiple accept=".txt,.md,.csv,.json,.pdf,.docx">
+   <div class="row" style="margin-top:9px"><button class="secondary" id="readFiles">Read selected files</button><button class="danger" id="clearDocs">Clear corpus</button></div>
+   <label>Or paste / add text manually</label><input id="docName" placeholder="Source name (e.g. employee-handbook.txt)"><textarea id="docText" placeholder="Paste your source document here..."></textarea><button class="action" id="addText" style="margin-top:8px">Add text to corpus</button>
+  </div>
+  <div class="card span12"><div class="stats"><div class="stat"><b id="docCount">0</b><small>Documents</small></div><div class="stat"><b id="charCount">0</b><small>Characters</small></div><div class="stat"><b id="chunkCount">0</b><small>Chunks created</small></div><div class="stat"><b id="vectorCount">0</b><small>Embedded chunks</small></div></div><div id="docList" style="margin-top:14px" class="muted">No documents loaded yet.</div><p class="muted small">After uploading a PDF, check extracted character and word counts in the Chunking tab before creating embeddings.</p></div>
+ </div>
+</section>
+<section id="chunk" class="tab">
+ <div class="heading"><div><h2>2. Chunking playground</h2><p class="sub">Change the splitter, separators and overlap. Inspect exact chunk boundaries and metadata.</p></div><button class="action" id="makeChunks">Split documents</button></div>
+ <div class="grid">
+  <div class="card span4"><h3>Splitter configuration</h3><label>Strategy</label><select id="splitter"><option value="recursive">Recursive character splitter</option><option value="character">Character splitter</option><option value="separator">Separator-based splitter</option><option value="sentence">Sentence splitter (demo)</option></select>
+   <label>Chunk size (characters)</label><input id="chunkSize" type="number" min="50" max="8000" value="700"><label>Chunk overlap (characters)</label><input id="overlap" type="number" min="0" max="2000" value="100">
+   <label>Separators (one per line; order = priority)</label><textarea id="separators">\\n\\n
+\\n
+.
+,
+ </textarea><p class="muted small">Recursive splitting tries separators in order, then falls back to smaller units. Overlap repeats trailing text to preserve context.</p>
+  </div>
+  <div class="card span8"><h3>Chunk preview</h3><div class="row between"><span class="muted small" id="chunkSummary">No chunks yet</span><select id="chunkFilter" style="width:auto"><option value="all">All sources</option></select></div><div id="chunkPreview" class="output" style="margin-top:10px">Load documents and split them to inspect chunks.</div></div>
+  <div class="card span12"><h3>Chunk statistics</h3><div id="chunkStats" class="muted">Chunk statistics will appear here.</div></div>
+ </div>
+</section>
+<section id="embed" class="tab">
+ <div class="heading"><div><h2>3. Embeddings explorer</h2><p class="sub">Convert each chunk into a vector. Inspect dimensions, values, norms and a 2D projection.</p></div><button class="action" id="createEmbeddings">Create embeddings</button></div>
+ <div class="grid">
+  <div class="card span5"><h3>Embedding controls</h3><p class="muted small">Embeddings are created for the currently generated chunks. The API returns vectors; this demo stores them in memory for cosine-similarity search.</p><label>Batch size</label><input id="batchSize" type="number" min="1" max="100" value="32"><div id="embedProgress" class="progress" style="margin:12px 0"><i></i></div><div id="embedStatus" class="muted small">Waiting for chunks.</div><h3 style="margin-top:20px">Selected vector</h3><div id="vectorInfo" class="output">Select a chunk after embedding to inspect its vector.</div></div>
+  <div class="card span7"><h3>Vector-space view</h3><p class="muted small">A lightweight PCA-like projection using the first two centered vector directions is not computed here; this plot uses the first two embedding dimensions for an illustrative view. Similarity ranking uses the full vector.</p><canvas id="vectorCanvas" width="850" height="300"></canvas><div class="muted small">Each dot represents a chunk. Hover is not required; click a dot to select its chunk.</div></div>
+  <div class="card span12"><h3>Embedding matrix (first 12 dimensions)</h3><div id="matrix" class="output">No embeddings yet.</div></div>
+ </div>
+</section>
+<section id="retrieve" class="tab">
+ <div class="heading"><div><h2>4. Retrieval workbench</h2><p class="sub">Enter a query, embed it, rank chunks by cosine similarity and inspect why they were retrieved.</p></div></div>
+ <div class="grid">
+  <div class="card span5"><h3>Query & search configuration</h3><label>Query</label><textarea id="queryText" placeholder="e.g. What is the leave policy?"></textarea><label>Top K</label><input id="topK" type="number" min="1" max="20" value="4"><label>Minimum similarity threshold (0–1)</label><input id="threshold" type="number" min="-1" max="1" step=".01" value="-1"><button class="action" id="runSearch" style="margin-top:12px">Embed query & search</button><div id="searchStatus" class="muted small" style="margin-top:9px"></div></div>
+  <div class="card span7"><h3>Ranked results</h3><div id="searchResults" class="output">Run a search to see ranked chunks.</div></div>
+  <div class="card span12"><h3>Similarity explanation</h3><p class="muted small">Cosine similarity measures the angle between vectors, not exact word overlap. Scores are useful for ranking but are not calibrated probabilities or confidence.</p><div id="similarityBars"></div></div>
+ </div>
+</section>
+<section id="generation" class="tab">
+ <div class="heading"><div><h2>5. Generation lab</h2><p class="sub">Hold the prompt and retrieved context constant while experimenting with model sampling parameters.</p></div></div>
+ <div class="grid">
+  <div class="card span5"><h3>Sampling parameters</h3><label>Temperature: <b id="tempVal">0.2</b></label><input id="temperature" type="range" min="0" max="2" step=".1" value=".2"><label>Top P: <b id="topPVal">1</b></label><input id="topP" type="range" min="0" max="1" step=".05" value="1"><label>Max output tokens</label><input id="maxTokens" type="number" min="50" max="8000" value="700"><label>System instruction</label><textarea id="systemPrompt">You are a careful assistant. Answer using only the supplied context. If the answer is not present, say that the provided documents do not contain enough information. Cite source names and chunk IDs when possible.</textarea><label>Question</label><textarea id="genQuestion" placeholder="Ask a question about the corpus..."></textarea><button class="action" id="generateAnswer" style="margin-top:10px">Generate answer with current settings</button></div>
+  <div class="card span7"><h3>Model output</h3><div id="genOutput" class="output" style="min-height:180px">Your answer will appear here.</div><div id="genMeta" class="muted small" style="margin-top:8px"></div><h3 style="margin-top:20px">Parameter guide</h3><table><tr><th>Parameter</th><th>What it changes</th><th>Teaching intuition</th></tr><tr><td>Temperature</td><td>Randomness / spread of token selection</td><td>Lower = more predictable; higher = more varied</td></tr><tr><td>Top P</td><td>Nucleus sampling: restricts choices to a probability mass</td><td>Lower = narrower candidate pool</td></tr><tr><td>Max tokens</td><td>Output length ceiling</td><td>Does not guarantee the model will use all tokens</td></tr></table><p class="muted small">For a clean experiment, change one parameter at a time. Avoid changing temperature and top_p simultaneously when teaching their individual effects.</p></div>
+ </div>
+</section>
+<section id="agent" class="tab">
+ <div class="heading"><div><h2>6. Agentic RAG</h2><p class="sub">The model decides when to call retrieval tools, can refine a search, inspect sources and then answer.</p></div><span class="tag">TOOL-CALLING LOOP</span></div>
+ <div class="grid">
+  <div class="card span4"><h3>Agent configuration</h3><label>Agent instructions</label><textarea id="agentPrompt">You are a helpful knowledge assistant with access to a document search tool. For questions about the uploaded knowledge base, search before answering. If the first search is weak or incomplete, reformulate the query and search again. Ground the final answer in retrieved evidence and cite source names and chunk IDs. If the documents do not contain the answer, say so clearly.</textarea><label>Maximum tool rounds</label><input id="maxRounds" type="number" min="1" max="8" value="4"><label>Temperature</label><input id="agentTemp" type="range" min="0" max="2" step=".1" value=".2"><div class="muted small">Tool rounds include each model response that requests one or more tools.</div></div>
+  <div class="card span8"><h3>Conversation</h3><div id="agentLog" class="chatlog"><div class="msg assistant">Hi! I can search your uploaded knowledge base. Ask a question to see the agent decide which tools to call.</div></div><div class="row" style="margin-top:10px"><input id="agentQuestion" placeholder="Ask the agent a question..." style="flex:1"><button class="action" id="askAgent">Run agent</button></div><div class="muted small" id="agentStatus" style="margin-top:7px"></div></div>
+  <div class="card span12"><h3>Available tools</h3><table><tr><th>Tool</th><th>Purpose</th><th>What learners should observe</th></tr><tr><td><code>search_knowledge_base</code></td><td>Embed a query and retrieve top matching chunks</td><td>Query formulation, top-k and similarity scores</td></tr><tr><td><code>get_chunk</code></td><td>Fetch the full text and metadata for a chunk ID</td><td>Source inspection and evidence verification</td></tr><tr><td><code>list_sources</code></td><td>List documents in the knowledge base</td><td>Agent can inspect corpus inventory before searching</td></tr></table></div>
+ </div>
+</section>
+<section id="trace" class="tab">
+ <div class="heading"><div><h2>7. Run trace & observability</h2><p class="sub">Review the sequence of API calls, tool invocations, latency and token usage returned by the API.</p></div><button class="secondary" id="clearTrace">Clear trace</button></div>
+ <div class="card"><div class="stats"><div class="stat"><b id="traceCalls">0</b><small>Recorded events</small></div><div class="stat"><b id="traceTools">0</b><small>Tool calls</small></div><div class="stat"><b id="traceTokens">—</b><small>Reported tokens</small></div><div class="stat"><b id="traceTime">—</b><small>Latest latency</small></div></div><div id="traceList" style="margin-top:14px" class="muted">No events recorded yet.</div></div>
+</section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+let docs=[],chunks=[],vectors=[],trace=[],lastResults=[],selectedChunk=null;
+const key=()=> $('apiKey').value.trim();
+function addTrace(type,detail,ms,usage){trace.unshift({type,detail,ms,usage,time:new Date().toLocaleTimeString()});renderTrace()}
+function renderStats(){$('docCount').textContent=docs.length;$('charCount').textContent=docs.reduce((a,d)=>a+d.text.length,0).toLocaleString();$('chunkCount').textContent=chunks.length;$('vectorCount').textContent=vectors.length;$('docList').innerHTML=docs.length?docs.map((d,i)=>`<div class="row between" style="padding:8px;border-bottom:1px solid #293a57"><span><b>${esc(d.name)}</b> <span class="muted small">· ${d.text.length.toLocaleString()} chars</span></span><button class="danger small" onclick="removeDoc(${i})">Remove</button></div>`).join(''):'No documents loaded yet.'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function setStatus(id,msg,cls='muted'){ $(id).className=cls+' small';$(id).textContent=msg}
+async function api(path,body){if(!key())throw Error('Enter your OpenAI API key in Setup first.');const t=performance.now();let r=await fetch('https://api.openai.com/v1/'+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key()},body:JSON.stringify(body)});let data=await r.json();let ms=Math.round(performance.now()-t);addTrace(path, r.ok?'HTTP '+r.status:(data.error?.message||'HTTP '+r.status),ms,data.usage);if(!r.ok)throw Error(data.error?.message||'OpenAI request failed');return data}
+$('testKey').onclick=async()=>{try{setStatus('keyStatus','Testing...');await api('embeddings',{model:$('embedModel').value,input:'connection test'});setStatus('keyStatus','Connected successfully','success')}catch(e){setStatus('keyStatus',e.message,'error')}};
+$('addText').onclick=()=>{let text=$('docText').value.trim();if(!text)return alert('Paste some text first.');docs.push({name:$('docName').value.trim()||`pasted-${docs.length+1}.txt`,text});$('docText').value='';$('docName').value='';chunks=[];vectors=[];renderStats();renderChunkFilter()};
+window.removeDoc=i=>{docs.splice(i,1);chunks=[];vectors=[];renderStats();renderChunkFilter()};
+$('clearDocs').onclick=()=>{docs=[];chunks=[];vectors=[];renderStats();renderChunkFilter();updateRetrievalReadiness();$('chunkPreview').textContent='Corpus cleared.'};
+$('readFiles').onclick=async()=>{let fs=[...$('files').files];if(!fs.length)return alert('Choose one or more files.');for(let f of fs){try{let text='';let ext=f.name.split('.').pop().toLowerCase();if(ext==='pdf'){if(!window.pdfjsLib)throw Error('PDF parser did not load. Try TXT or MD.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';let pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let p=1;p<=pdf.numPages;p++){
+ let page=await pdf.getPage(p),content=await page.getTextContent(),items=content.items||[],line='',lastY=null;
+ for(const item of items){
+  const str=(item.str||'').trim(); if(!str)continue;
+  const y=item.transform?.[5]??null;
+  if(lastY!==null&&y!==null&&Math.abs(y-lastY)>2){text+=line.trim()+'\\n';line='';}
+  line+=(line?' ':'')+str; if(y!==null)lastY=y;
+ }
+ if(line.trim())text+=line.trim()+'\\n';
+}}else if(ext==='docx'){if(!window.mammoth)throw Error('DOCX parser did not load. Try TXT or MD.');text=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}else text=await f.text();if(!text.trim())throw Error('No extractable text found');docs.push({name:f.name,text})}catch(e){alert(f.name+': '+e.message)}}chunks=[];vectors=[];renderStats();renderChunkFilter();updateRetrievalReadiness();$('files').value=''};
+function renderChunkFilter(){let sel=$('chunkFilter');sel.innerHTML='<option value="all">All sources</option>'+docs.map(d=>`<option>${esc(d.name)}</option>`).join('')}
+function normalizeExtractedText(text){
+ return String(text??'')
+  .replace(/\r\n?/g,'\n')
+  .replace(/[ \t]+\n/g,'\n')
+  .replace(/\n[ \t]+/g,'\n')
+  .replace(/[ \t]{2,}/g,' ')
+  .replace(/\n{3,}/g,'\n\n')
+  .trim();
+}
+function countWords(text){return (String(text??'').trim().match(/\S+/g)||[]).length}
+function sentenceUnits(text){
+ const clean=normalizeExtractedText(text);
+ if(!clean)return [];
+ if(typeof Intl!=='undefined'&&Intl.Segmenter){
+  const seg=new Intl.Segmenter(undefined,{granularity:'sentence'});
+  const out=[...seg.segment(clean)].map(x=>x.segment.trim()).filter(Boolean);
+  if(out.length>1)return out;
+ }
+ // Fallback: split after sentence-ending punctuation followed by whitespace,
+ // while keeping the punctuation attached to the preceding sentence.
+ return clean.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
+}
+function getSeps(){
+ return $('separators').value.split(/\r?\n/)
+  .map(x=>x.replaceAll('\\n','\n').trimEnd())
+  .filter(x=>x.length);
+}
+function splitText(text,size,overlap,strategy,seps){
+ text=normalizeExtractedText(text);
+ size=Math.max(50,size);overlap=Math.max(0,Math.min(overlap,size-1));
+ if(strategy==='sentence')return pack(sentenceUnits(text),size,overlap);
+ if(strategy==='separator'){
+  let sep=seps[0]||'\n\n';
+  return pack(text.split(sep).map(x=>x.trim()).filter(Boolean),size,overlap);
+ }
+ if(strategy==='character')return windows(text,size,overlap);
+ let units=[text];
+ for(let sep of seps){
+  let next=[];
+  for(let u of units){
+   if(u.length>size&&sep&&u.includes(sep))next.push(...u.split(sep).map(x=>x.trim()).filter(Boolean));
+   else next.push(u);
+  }
+  units=next;
+ }
+ return pack(units,size,overlap);
+}
+function windows(t,size,ov){
+ let a=[];for(let i=0;i<t.length;i+=Math.max(1,size-ov))a.push(t.slice(i,i+size));return a;
+}
+function pack(units,size,ov){
+ const out=[];let cur='';
+ for(let raw of units){
+  let unit=String(raw||'').trim();if(!unit)continue;
+  // Split unusually long individual sentences/paragraphs so no chunk exceeds the target.
+  while(unit.length>size){
+   const room=size-cur.length;
+   if(cur&&room>0){cur+=(cur?' ':'')+unit.slice(0,room).trim();out.push(cur.trim());}
+   else {out.push(unit.slice(0,size).trim());}
+   unit=unit.slice(Math.max(1,room>0?room:size)).trim();
+   cur=ov?out[out.length-1].slice(-ov):'';
+  }
+  const candidate=cur?(cur+' '+unit):unit;
+  if(cur&&candidate.length>size){
+   out.push(cur.trim());cur=ov?cur.slice(-ov):'';
+   cur=cur?(cur+' '+unit):unit;
+  }else cur=candidate;
+ }
+ if(cur.trim())out.push(cur.trim());
+ return out;
+}
+$('makeChunks').onclick=()=>{
+ if(!docs.length)return alert('Add documents first.');
+ let size=+$('chunkSize').value,ov=+$('overlap').value;
+ if(ov>=size)return alert('Overlap must be smaller than chunk size.');
+ chunks=[];
+ for(let d of docs){
+  d.text=normalizeExtractedText(d.text);
+  let parts=splitText(d.text,size,ov,$('splitter').value,getSeps());
+  parts.forEach((text,i)=>chunks.push({id:'C'+String(chunks.length+1).padStart(4,'0'),source:d.name,index:i,text,chars:text.length,start:d.text.indexOf(text)}));
+ }
+ vectors=[];renderStats();renderChunks();updateRetrievalReadiness();
+ const totalChars=docs.reduce((n,d)=>n+d.text.length,0);
+ const totalWords=docs.reduce((n,d)=>n+countWords(d.text),0);
+ const totalSentences=docs.reduce((n,d)=>n+sentenceUnits(d.text).length,0);
+ $('chunkSummary').textContent=`${chunks.length} chunks · target ${size} chars · overlap ${ov} chars`;
+ $('chunkStats').innerHTML=`
+ <div class="stats">
+  <div class="stat"><b>${docs.length}</b><small>Documents</small></div>
+  <div class="stat"><b>${totalChars.toLocaleString()}</b><small>Extracted characters</small></div>
+  <div class="stat"><b>${totalWords.toLocaleString()}</b><small>Extracted words</small></div>
+  <div class="stat"><b>${totalSentences.toLocaleString()}</b><small>Detected sentences</small></div>
+ </div>
+ <div class="stats" style="margin-top:10px">
+  <div class="stat"><b>${chunks.length}</b><small>Final chunks</small></div>
+  <div class="stat"><b>${chunks.length?Math.round(chunks.reduce((a,c)=>a+c.chars,0)/chunks.length):0}</b><small>Average chunk chars</small></div>
+  <div class="stat"><b>${chunks.length?Math.max(...chunks.map(c=>c.chars)):0}</b><small>Largest chunk</small></div>
+  <div class="stat"><b>${chunks.length?Math.min(...chunks.map(c=>c.chars)):0}</b><small>Smallest chunk</small></div>
+ </div>
+ <p class="muted small" style="margin-top:10px">Sentence count is a segmentation diagnostic, not the chunk count. Sentence-aware grouping combines sentences until the target size is reached. Text splitting is character-based, not token-based.</p>
+ <details style="margin-top:10px"><summary>Inspect extracted document lengths</summary><ul>${docs.map(d=>`<li>${esc(d.name)} — ${d.text.length.toLocaleString()} characters · ${countWords(d.text).toLocaleString()} words · ${sentenceUnits(d.text).length} sentences</li>`).join('')}</ul></details>`;
+};
+function renderChunks(){let f=$('chunkFilter').value;let arr=chunks.filter(c=>f==='all'||c.source===f);$('chunkPreview').innerHTML=arr.length?arr.map(c=>`<div class="chunk"><div class="chunkhead"><span>${c.id} · ${esc(c.source)} · part ${c.index+1}</span><span>${c.chars} chars · ${countWords(c.text)} words</span></div><div>${esc(c.text)}</div></div>`).join(''):'No chunks for this filter.'}
+$('chunkFilter').onchange=renderChunks;
+async function embedTexts(texts){
+ let payload={model:$('embedModel').value,input:texts};
+ let dim=$('dimensions').value;if(dim)payload.dimensions=+dim;
+ let data=await api('embeddings',payload);
+ if(!Array.isArray(data.data))throw Error('The embeddings API returned no vector data.');
+ return data.data.slice().sort((a,b)=>a.index-b.index).map(x=>x.embedding);
+}
+function embeddingReadiness(){
+ const byId=new Map(vectors.map(v=>[v.id,v]));
+ const missing=chunks.filter(c=>!byId.has(c.id)||!Array.isArray(byId.get(c.id).vector)||!byId.get(c.id).vector.length);
+ const extra=vectors.filter(v=>!chunks.some(c=>c.id===v.id));
+ return {ready:chunks.length>0&&missing.length===0&&extra.length===0&&byId.size===chunks.length,missing,extra,byId};
+}
+function updateRetrievalReadiness(){
+ const el=$('searchStatus');if(!el)return;
+ if(!chunks.length){el.textContent='Create chunks, then create embeddings.';return;}
+ const r=embeddingReadiness();
+ el.textContent=r.ready?`Embeddings ready: ${chunks.length} / ${chunks.length} current chunks · ${vectors[0]?.vector.length||0} dimensions.`:`Embeddings not ready for the current chunks: ${chunks.length-r.missing.length} / ${chunks.length} matched. Re-create embeddings.`;
+}
+$('createEmbeddings').onclick=async()=>{
+ if(!chunks.length)return alert('Create chunks first.');
+ const button=$('createEmbeddings');button.disabled=true;
+ vectors=[];renderStats();renderVectorView();renderMatrix();
+ $('embedProgress').firstElementChild.style.width='0%';
+ try{
+  const batch=Math.max(1,+$('batchSize').value||32),created=[];
+  for(let i=0;i<chunks.length;i+=batch){
+   const batchChunks=chunks.slice(i,i+batch);
+   const result=await embedTexts(batchChunks.map(c=>c.text));
+   if(result.length!==batchChunks.length)throw Error(`Embedding batch mismatch: requested ${batchChunks.length}, received ${result.length}.`);
+   result.forEach((vec,j)=>created.push({id:batchChunks[j].id,vector:vec}));
+   $('embedProgress').firstElementChild.style.width=Math.min(100,100*created.length/chunks.length)+'%';
+   $('embedStatus').textContent=`Embedded ${created.length} / ${chunks.length} chunks`;
+  }
+  vectors=created;
+  const readiness=embeddingReadiness();
+  if(!readiness.ready)throw Error(`Embedding validation failed: ${readiness.missing.length} chunks are missing vectors.`);
+  renderStats();renderVectorView();renderMatrix();
+  $('embedStatus').textContent=`Done. ${vectors.length} / ${chunks.length} chunks embedded · ${vectors[0]?.vector.length||0} dimensions each.`;
+  updateRetrievalReadiness();
+ }catch(e){
+  vectors=[];renderStats();renderVectorView();renderMatrix();
+  $('embedStatus').textContent='Embedding failed: '+e.message;
+  updateRetrievalReadiness();
+ }finally{button.disabled=false;}
+};
+function norm(a){return Math.sqrt(a.reduce((s,x)=>s+x*x,0))}function cosine(a,b){let dot=0;for(let i=0;i<Math.min(a.length,b.length);i++)dot+=a[i]*b[i];return dot/(norm(a)*norm(b)||1)}
+function renderVectorView(){let c=$('vectorCanvas'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#9eacc7';ctx.font='12px sans-serif';ctx.fillText('Embedding dimension 1',15,18);ctx.fillText('Embedding dimension 2 →',c.width-170,c.height-10);if(!vectors.length)return;let xs=vectors.map(v=>v.vector[0]),ys=vectors.map(v=>v.vector[1]||0),xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);vectors.forEach((v,i)=>{let x=35+(xs[i]-xmin)/(xmax-xmin||1)*(c.width-70),y=35+(ys[i]-ymin)/(ymax-ymin||1)*(c.height-70);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fillStyle='#83a2ff';ctx.fill();ctx.fillStyle='#cbd8f5';ctx.font='10px monospace';ctx.fillText(v.id,x+7,y-6)});c.onclick=e=>{let r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*c.width,y=(e.clientY-r.top)/r.height*c.height;let idx=Math.round((x-35)/(c.width-70)*(vectors.length-1));selectVector(Math.max(0,Math.min(vectors.length-1,idx)))}}
+function selectVector(i){let v=vectors[i],ch=chunks.find(c=>c.id===v.id);if(!v)return;selectedChunk=v.id;$('vectorInfo').textContent=`Chunk: ${v.id}\\nSource: ${ch.source}\\nDimensions: ${v.vector.length}\\nL2 norm: ${norm(v.vector).toFixed(5)}\\nFirst 30 values:\\n${v.vector.slice(0,30).map(x=>x.toFixed(5)).join(', ')}`;renderMatrix()}
+function renderMatrix(){if(!vectors.length){$('matrix').textContent='No embeddings yet.';return}$('matrix').innerHTML='<table><tr><th>Chunk</th><th>Source</th>'+Array.from({length:Math.min(12,vectors[0].vector.length)},(_,i)=>`<th>d${i+1}</th>`).join('')+'</tr>'+vectors.slice(0,25).map(v=>{let ch=chunks.find(c=>c.id===v.id);return `<tr><td>${v.id}</td><td>${esc(ch?.source)}</td>${v.vector.slice(0,12).map(x=>`<td>${x.toFixed(3)}</td>`).join('')}</tr>`}).join('')+'</table>'}
+async function search(query,k=+$('topK').value,threshold=+$('threshold').value){
+ if(!chunks.length)throw Error('Create chunks first.');
+ const readiness=embeddingReadiness();
+ if(!readiness.ready)throw Error(`Embeddings are not ready for the current chunk set (${chunks.length-readiness.missing.length}/${chunks.length} matched). Go to Embeddings explorer and create embeddings again.`);
+ if(!String(query||'').trim())throw Error('Enter a search query.');
+ const qv=(await embedTexts([query]))[0];
+ const ranked=chunks.map(chunk=>({chunk,score:cosine(qv,readiness.byId.get(chunk.id).vector)}))
+  .sort((a,b)=>b.score-a.score).filter(x=>x.score>=threshold).slice(0,k);
+ return ranked;
+}
+updateRetrievalReadiness();
+$('runSearch').onclick=async()=>{try{$('searchStatus').textContent='Embedding query and ranking...';lastResults=await search($('queryText').value);renderSearchResults();$('searchStatus').textContent=`Returned ${lastResults.length} results.`}catch(e){$('searchStatus').textContent=e.message}};
+function renderSearchResults(){ $('searchResults').innerHTML=lastResults.length?lastResults.map((r,i)=>`<div class="chunk"><div class="chunkhead"><b>#${i+1} · ${r.chunk.id} · ${esc(r.chunk.source)}</b><span class="tag">cosine ${r.score.toFixed(4)}</span></div>${esc(r.chunk.text)}</div>`).join(''):'No matches above threshold.';$('similarityBars').innerHTML=lastResults.map(r=>`<div style="margin:9px 0"><div class="row between small"><span>${r.chunk.id} · ${esc(r.chunk.source)}</span><b>${r.score.toFixed(4)}</b></div><div class="progress"><i style="width:${Math.max(0,Math.min(100,(r.score+1)*50))}%"></i></div></div>`).join('')}
+$('temperature').oninput=()=> $('tempVal').textContent=$('temperature').value;$('topP').oninput=()=> $('topPVal').textContent=$('topP').value;
+function contextFrom(results){return results.map(r=>`[${r.chunk.id} | ${r.chunk.source} | similarity ${r.score.toFixed(3)}]\\n${r.chunk.text}`).join('\\n\\n')}
+async function chat(messages,opts={}){return api('chat/completions',{model:$('chatModel').value,messages,temperature:opts.temperature??+$('temperature').value,top_p:opts.top_p??+$('topP').value,max_tokens:opts.max_tokens??+$('maxTokens').value,...(opts.tools?{tools:opts.tools,tool_choice:'auto'}:{})})}
+$('generateAnswer').onclick=async()=>{try{let q=$('genQuestion').value;if(!q.trim())return alert('Enter a question.');let results=await search(q,4,-1);let ctx=contextFrom(results);$('genOutput').textContent='Generating...';let d=await chat([{role:'system',content:$('systemPrompt').value+'\\n\\nContext:\\n'+ctx},{role:'user',content:q}]);$('genOutput').textContent=d.choices[0].message.content||'(No text returned)';$('genMeta').textContent=`Model: ${d.model||$('chatModel').value} · prompt tokens: ${d.usage?.prompt_tokens??'—'} · completion tokens: ${d.usage?.completion_tokens??'—'} · temperature ${$('temperature').value} · top_p ${$('topP').value}`}catch(e){$('genOutput').textContent=e.message}};
+function toolSearch(q){return search(q,Math.min(8,+$('topK').value||4),-1)}
+function logAgent(role,text,cls){let d=document.createElement('div');d.className='msg '+(cls||role);d.textContent=text;$('agentLog').appendChild(d);$('agentLog').scrollTop=$('agentLog').scrollHeight}
+$('askAgent').onclick=async()=>{let q=$('agentQuestion').value.trim();if(!q)return; if(!embeddingReadiness().ready){setStatus('agentStatus','Embeddings are missing or do not match the current chunks. Re-create embeddings in the Embeddings explorer.','error');return} $('agentQuestion').value='';logAgent('user',q,'user');setStatus('agentStatus','Agent is thinking...');$('askAgent').disabled=true;
+try{
+ const tools=[{type:'function',function:{name:'search_knowledge_base',description:'Search the uploaded documents by semantic similarity. Use a concise natural-language query.',parameters:{type:'object',properties:{query:{type:'string'},top_k:{type:'integer',minimum:1,maximum:8}},required:['query'],additionalProperties:false}}},{type:'function',function:{name:'get_chunk',description:'Retrieve the complete text and metadata for a chunk ID returned by search.',parameters:{type:'object',properties:{chunk_id:{type:'string'}},required:['chunk_id'],additionalProperties:false}}},{type:'function',function:{name:'list_sources',description:'List source document names and character counts.',parameters:{type:'object',properties:{},additionalProperties:false}}}];
+ let messages=[{role:'system',content:$('agentPrompt').value},{role:'user',content:q}];let rounds=+$('maxRounds').value||4;let finished=false;
+ for(let round=0;round<rounds;round++){let d=await chat(messages,{temperature:+$('agentTemp').value,tools});let m=d.choices[0].message;messages.push(m);if(!m.tool_calls?.length){logAgent('assistant',m.content||'(No final answer)','assistant');finished=true;break}
+ for(let call of m.tool_calls){let name=call.function.name,args={};try{args=JSON.parse(call.function.arguments||'{}')}catch{};logAgent('tool',`TOOL CALL → ${name}\\nArguments: ${JSON.stringify(args)}`,'tool');let result;
+ if(name==='search_knowledge_base'){let found=await toolSearch(args.query||q);result=found.map(x=>({chunk_id:x.chunk.id,source:x.chunk.source,similarity:+x.score.toFixed(4),preview:x.chunk.text.slice(0,450)}));}
+ else if(name==='get_chunk'){let c=chunks.find(x=>x.id===args.chunk_id);result=c?{chunk_id:c.id,source:c.source,text:c.text}:{error:'Chunk not found'};}
+ else if(name==='list_sources'){result=docs.map(d=>({name:d.name,characters:d.text.length}));}
+ else result={error:'Unknown tool'};
+ logAgent('tool',`TOOL RESULT ← ${name}\\n${JSON.stringify(result,null,2)}`,'tool');messages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});
+ }
+ }
+ if(!finished)logAgent('assistant','Stopped because the maximum tool-round limit was reached. Increase the limit or ask a narrower question.','assistant');
+ setStatus('agentStatus','Run complete. Inspect the tool-call sequence above.','success');
+ }catch(e){logAgent('assistant','Error: '+e.message,'assistant');setStatus('agentStatus',e.message,'error')}finally{$('askAgent').disabled=false}
+};
+function renderTrace(){$('traceCalls').textContent=trace.length;$('traceTools').textContent=trace.filter(x=>x.type==='tool').length;$('traceTokens').textContent=trace.reduce((s,x)=>s+(x.usage?.total_tokens||0),0)||'—';$('traceTime').textContent=trace[0]?.ms+' ms'||'—';$('traceList').innerHTML=trace.length?trace.map(x=>`<div class="chunk"><div class="chunkhead"><b>${esc(x.type)}</b><span>${x.time} · ${x.ms} ms</span></div>${esc(x.detail)}${x.usage?`<div class="muted small">Tokens: ${x.usage.total_tokens??'—'} (prompt ${x.usage.prompt_tokens??'—'}, completion ${x.usage.completion_tokens??'—'})</div>`:''}</div>`).join(''):'No events recorded yet.'}
+$('clearTrace').onclick=()=>{trace=[];renderTrace()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')});
+$('chunkFilter').onchange=renderChunks;
+renderStats();renderTrace();
+</script>
+</body></html>
